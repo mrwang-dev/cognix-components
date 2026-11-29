@@ -58,7 +58,8 @@ EOF
 fi
 meson_build() { # <源码目录名> <meson 参数...>
   local name="$1"; shift
-  meson setup "$WORK/src/$name/build" "$WORK/src/$name" "${MESON_CROSS[@]}" \
+  # bash 3.2 在 set -u 下展开空数组会报 unbound variable，用 ${arr[@]+...} 兜底
+  meson setup "$WORK/src/$name/build" "$WORK/src/$name" ${MESON_CROSS[@]+"${MESON_CROSS[@]}"} \
     --prefix="$DEPS" --libdir=lib --buildtype=release --default-library=static "$@"
   ninja -C "$WORK/src/$name/build" install
 }
@@ -95,12 +96,13 @@ fetch https://github.com/FFmpeg/FFmpeg.git "$FFMPEG_TAG" ffmpeg
   if [ "$(uname -m)" != "$ARCH" ]; then
     CROSS=(--enable-cross-compile --arch="$ARCH" --target-os=darwin)
   fi
-  ./configure "${CROSS[@]}" \
+  # libiconv 在 macOS 上位于 /usr/lib，configure 探测到 -liconv 但不会自动带进共享库链接，需显式加入
+  ./configure ${CROSS[@]+"${CROSS[@]}"} \
     --prefix="$PREFIX" \
     --cc="clang -arch $ARCH" --cxx="clang++ -arch $ARCH" \
     --extra-cflags="-mmacosx-version-min=$MIN_MACOS" \
     --extra-ldflags="-mmacosx-version-min=$MIN_MACOS" \
-    --extra-libs="-lc++" \
+    --extra-libs="-lc++ -liconv" \
     --pkg-config-flags="--static" \
     --enable-shared --disable-static \
     --install-name-dir='@loader_path' \
